@@ -1,2 +1,0 @@
-# king-app
-king-scorekeeper
