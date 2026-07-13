@@ -258,6 +258,13 @@ table.hist{width:100%;border-collapse:collapse;font-size:13px}
 .hero .brand{font-size:44px;display:block}
 .hero .pips{font-size:13px;margin-top:6px}
 .hero p{color:var(--text-3);font-size:12px;margin-top:10px;letter-spacing:.06em}
+.lang{display:flex;gap:6px;justify-content:center;margin-bottom:var(--s4)}
+.lang button{padding:7px 14px;border-radius:999px;border:1px solid var(--line);
+  background:rgba(255,255,255,.04);font-size:12px;font-weight:600;color:var(--text-2);
+  transition:.15s}
+.lang button:hover{border-color:var(--line-2);color:var(--text)}
+.lang button.on{background:var(--brass);color:#241a05;border-color:var(--brass)}
+.tbtn.lang-btn{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.06em}
 .seg{display:flex;gap:var(--s2);margin-bottom:var(--s3)}
 .seg button{flex:1;height:46px;border-radius:var(--r);border:1px solid var(--line);
   background:rgba(255,255,255,.04);font-weight:600;transition:.15s}
@@ -318,6 +325,7 @@ table.hist{width:100%;border-collapse:collapse;font-size:13px}
   margin-top:2px;word-break:break-all}
 
 /* ═══ tabs ═══ */
+.tabs[hidden]{display:none!important}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;
   background:rgba(8,26,21,.95);border-top:1px solid var(--line);
   backdrop-filter:blur(12px);padding-bottom:env(safe-area-inset-bottom)}
@@ -359,21 +367,176 @@ table.hist{width:100%;border-collapse:collapse;font-size:13px}
 /* ════════════════════ RULES ════════════════════ */
 const TRICKS = 10, PENALTY = -40, PER_TRICK = 8, KOZYR_EACH = 3, PLAYING = 3;
 
-const mk = (key, ru, en, unit, units, per, positive = false) =>
-  ({ key, ru, en, unit, units, per, positive });
+/* Games are identified by key. Every visible string lives in LANG below, so the whole
+   app — including the game names — switches with one setting. */
+const GAME_KEYS = ['no_tricks','no_hearts','no_queens','no_men','no_king_h','no_last_two'];
+const UNITS = { no_tricks:TRICKS, no_hearts:8, no_queens:4, no_men:8, no_king_h:1,
+                no_last_two:2, positive:TRICKS };
+const PER   = Object.fromEntries(GAME_KEYS.map(k => [k, PENALTY / UNITS[k]]));
+PER.positive = PER_TRICK;
 
-const NEGATIVE = [
-  mk('no_tricks',   'Взяток не брать',        'no tricks',        'tricks', TRICKS, PENALTY / TRICKS),
-  mk('no_hearts',   'Червей не брать',        'no hearts',        'hearts', 8,      PENALTY / 8),
-  mk('no_queens',   'Дам не брать',           'no queens',        'queens', 4,      PENALTY / 4),
-  mk('no_men',      'Мужчин не брать',        'no jacks / kings', 'cards',  8,      PENALTY / 8),
-  mk('no_king_h',   'Кинга не брать',         'no K♥',            'K♥',     1,      PENALTY),
-  mk('no_last_two', 'Две последние не брать', 'no last 2 tricks', 'tricks', 2,      PENALTY / 2),
-];
-const KOZYR = mk('positive', 'Козырь', 'take tricks', 'tricks', TRICKS, PER_TRICK, true);
-const GAMES = Object.fromEntries([...NEGATIVE, KOZYR].map(c => [c.key, c]));
+const NEGATIVE = GAME_KEYS.map(k => ({ key:k, units:UNITS[k], per:PER[k], positive:false }));
+const KOZYR = { key:'positive', units:TRICKS, per:PER_TRICK, positive:true };
+const GAMES = Object.fromEntries([...NEGATIVE, KOZYR].map(g => [g.key, g]));
 const PER_PLAYER = NEGATIVE.length + KOZYR_EACH;              // 9
-const SUITS = ['♠', '♥', '♦', '♣'], RED = ['♥', '♦'];
+const SUITS = ['♠','♥','♦','♣'], RED = ['♥','♦'];
+
+/* ════════════════════ LANGUAGES ════════════════════ */
+const LANG = {
+  /* current: English interface, Russian game names */
+  mixed: {
+    code:'RU', label:'Rus / Eng',
+    games:{
+      no_tricks:  { name:'Взяток не брать',        gloss:'no tricks',        unit:'tricks' },
+      no_hearts:  { name:'Червей не брать',        gloss:'no hearts',        unit:'hearts' },
+      no_queens:  { name:'Дам не брать',           gloss:'no queens',        unit:'queens' },
+      no_men:     { name:'Мужчин не брать',        gloss:'no jacks / kings', unit:'cards'  },
+      no_king_h:  { name:'Кинга не брать',         gloss:'no K♥',            unit:'K♥'     },
+      no_last_two:{ name:'Две последние не брать', gloss:'no last 2 tricks', unit:'tricks' },
+      positive:   { name:'Козырь',                 gloss:'take tricks',      unit:'tricks' },
+    },
+    t:{
+      tagline:'SCOREPAD FOR THE TABLE', players:'Players', p3:'3 players', p4:'4 players',
+      playerN:n=>`Player ${n}`,
+      bench:'Three players play each hand — one sits out in turn and scores 0.',
+      noBench:'All three play every hand.', totalHands:n=>`${n} hands in total.`,
+      names:'Names · seating order', firstChooses:'Player 1 chooses the first game.',
+      deal:'Deal the first hand', listTitle:"Every player's list — 9 games",
+      rulesFoot:'Every negative game costs exactly −40 in total; Козырь pays +80. Three players play each hand, and the whole game adds up to zero.',
+      prev:'Previous games', clear:'Clear saved results',
+      hand:(a,b)=>`hand ${a} / ${b}`, complete:'complete',
+      undo:'Undo', csv:'CSV', fresh:'New',
+      chooses:'chooses', sitsOut:'sits out', leader:'leader', winner:'winner',
+      left:n=>`${n} left`, picks:'picks a game from their list',
+      step1:'Step 1 · choose the game', step2:u=>`Step 2 · ${u} taken`,
+      change:'change', kozyrHint:'No trump, no bidding — take as many tricks as you can.',
+      perTrick:n=>`+${n} per trick`, save:'Save hand',
+      more:(n,u)=>`${n} more ${u} to place`, tooMany:'Too many',
+      handsPlayed:'Hands played', game:'Game', chose:'Chose',
+      negative:'Negative', kozyr:'Козырь', total:'Total',
+      empty:p=>`No hands yet — ${p} opens.`,
+      check:(a,b,c,d)=>`negative ${a} / ${b} &nbsp;·&nbsp; козырь ${c} / ${d}`,
+      balance:'balance', mustZero:'— must be 0 when the game ends',
+      lists:'Private lists · what each player still owes',
+      tabPlay:'Play', tabTable:'Table', tabLists:'Lists',
+      final:'Final result', savedHere:'Result saved on this device',
+      dlSheet:'Download result sheet', dlJson:'Download full record (JSON)', newGame:'New game',
+      cNew:'Start a new game? The current one will be lost.',
+      cUndo:(i,g,p)=>`Delete hand ${i} — ${g}?\nIt goes back onto ${p}'s list.`,
+      cWipe:'Delete every saved result?',
+      needName:'Every player needs a name', uniqueNames:'Names must be different',
+      nothing:'Nothing to undo', removed:'Hand removed', downloaded:'Downloaded',
+      nothingExport:'Nothing to export yet',
+      csvHead:['#','Game','Chose','Sat out'], csvTook:p=>`${p} (took)`, csvPts:p=>`${p} (pts)`,
+      csvRank:['PLACE','PLAYER','SCORE','NEGATIVE','КОЗЫРЬ'],
+    },
+  },
+
+  /* fully English */
+  en: {
+    code:'EN', label:'English',
+    games:{
+      no_tricks:  { name:'No tricks',         gloss:'take no trick at all',      unit:'tricks' },
+      no_hearts:  { name:'No hearts',         gloss:'avoid every heart',         unit:'hearts' },
+      no_queens:  { name:'No queens',         gloss:'avoid all four queens',     unit:'queens' },
+      no_men:     { name:'No men',            gloss:'avoid jacks and kings',     unit:'cards'  },
+      no_king_h:  { name:'No king of hearts', gloss:'avoid the K♥',              unit:'K♥'     },
+      no_last_two:{ name:'No last two',       gloss:'avoid the final two tricks',unit:'tricks' },
+      positive:   { name:'Trumps',            gloss:'take as many as you can',   unit:'tricks' },
+    },
+    t:{
+      tagline:'SCOREPAD FOR THE TABLE', players:'Players', p3:'3 players', p4:'4 players',
+      playerN:n=>`Player ${n}`,
+      bench:'Three players play each hand — one sits out in turn and scores 0.',
+      noBench:'All three play every hand.', totalHands:n=>`${n} hands in total.`,
+      names:'Names · seating order', firstChooses:'Player 1 chooses the first game.',
+      deal:'Deal the first hand', listTitle:"Every player's list — 9 games",
+      rulesFoot:'Every negative game costs exactly −40 in total; Trumps pays +80. Three players play each hand, and the whole game adds up to zero.',
+      prev:'Previous games', clear:'Clear saved results',
+      hand:(a,b)=>`hand ${a} / ${b}`, complete:'complete',
+      undo:'Undo', csv:'CSV', fresh:'New',
+      chooses:'chooses', sitsOut:'sits out', leader:'leader', winner:'winner',
+      left:n=>`${n} left`, picks:'picks a game from their list',
+      step1:'Step 1 · choose the game', step2:u=>`Step 2 · ${u} taken`,
+      change:'change', kozyrHint:'No trump, no bidding — take as many tricks as you can.',
+      perTrick:n=>`+${n} per trick`, save:'Save hand',
+      more:(n,u)=>`${n} more ${u} to place`, tooMany:'Too many',
+      handsPlayed:'Hands played', game:'Game', chose:'Chose',
+      negative:'Negative', kozyr:'Trumps', total:'Total',
+      empty:p=>`No hands yet — ${p} opens.`,
+      check:(a,b,c,d)=>`negative ${a} / ${b} &nbsp;·&nbsp; trumps ${c} / ${d}`,
+      balance:'balance', mustZero:'— must be 0 when the game ends',
+      lists:'Private lists · what each player still owes',
+      tabPlay:'Play', tabTable:'Table', tabLists:'Lists',
+      final:'Final result', savedHere:'Result saved on this device',
+      dlSheet:'Download result sheet', dlJson:'Download full record (JSON)', newGame:'New game',
+      cNew:'Start a new game? The current one will be lost.',
+      cUndo:(i,g,p)=>`Delete hand ${i} — ${g}?\nIt goes back onto ${p}'s list.`,
+      cWipe:'Delete every saved result?',
+      needName:'Every player needs a name', uniqueNames:'Names must be different',
+      nothing:'Nothing to undo', removed:'Hand removed', downloaded:'Downloaded',
+      nothingExport:'Nothing to export yet',
+      csvHead:['#','Game','Chose','Sat out'], csvTook:p=>`${p} (took)`, csvPts:p=>`${p} (pts)`,
+      csvRank:['PLACE','PLAYER','SCORE','NEGATIVE','TRUMPS'],
+    },
+  },
+
+  /* fully Georgian */
+  ka: {
+    code:'ქარ', label:'ქართული',
+    games:{
+      no_tricks:  { name:'ხელების არაღება',   gloss:'არცერთი ხელი არ აიღო',      unit:'ხელი'   },
+      no_hearts:  { name:'გულების არაღება',   gloss:'აარიდე ყველა გული',         unit:'გული'   },
+      no_queens:  { name:'ქალების არაღება',   gloss:'აარიდე ოთხივე ქალი',        unit:'ქალი'   },
+      no_men:     { name:'კაცების არაღება',   gloss:'აარიდე ვალეტები და კინგები',unit:'კარტი'  },
+      no_king_h:  { name:'კინგის არაღება',    gloss:'აარიდე გულის კინგი',        unit:'კინგი'  },
+      no_last_two:{ name:'ბოლო ორის არაღება', gloss:'აარიდე ბოლო ორი ხელი',      unit:'ხელი'   },
+      positive:   { name:'კოზირი',            gloss:'აიღე რაც შეიძლება მეტი',    unit:'ხელი'   },
+    },
+    t:{
+      tagline:'ქულების ჩამწერი', players:'მოთამაშეები', p3:'3 მოთამაშე', p4:'4 მოთამაშე',
+      playerN:n=>`მოთამაშე ${n}`,
+      bench:'ყოველ დარიგებაში სამი თამაშობს — ერთი რიგრიგობით ისვენებს და იღებს 0 ქულას.',
+      noBench:'სამივე თამაშობს ყოველ დარიგებაში.', totalHands:n=>`სულ ${n} დარიგება.`,
+      names:'სახელები · დაჯდომის რიგით', firstChooses:'პირველი მოთამაშე ირჩევს პირველ თამაშს.',
+      deal:'დარიგების დაწყება', listTitle:'თითოეულის სია — 9 თამაში',
+      rulesFoot:'ყოველი უარყოფითი თამაში ჯამში ზუსტად −40-ია, კოზირი კი +80-ს იძლევა. ყოველ დარიგებაში სამი თამაშობს და მთელი პარტიის ჯამი ნულია.',
+      prev:'წინა პარტიები', clear:'შენახული შედეგების წაშლა',
+      hand:(a,b)=>`დარიგება ${a} / ${b}`, complete:'დასრულდა',
+      undo:'გაუქმება', csv:'CSV', fresh:'ახალი',
+      chooses:'ირჩევს', sitsOut:'ისვენებს', leader:'ლიდერი', winner:'გამარჯვებული',
+      left:n=>`დარჩა ${n}`, picks:'ირჩევს თამაშს თავისი სიიდან',
+      step1:'ნაბიჯი 1 · აირჩიე თამაში', step2:u=>`ნაბიჯი 2 · აღებული ${u}`,
+      change:'შეცვლა', kozyrHint:'კოზირი არ ცხადდება და ვაჭრობა არ არის — აიღე რაც შეგიძლია.',
+      perTrick:n=>`+${n} ყოველ ხელზე`, save:'დარიგების შენახვა',
+      more:(n,u)=>`დარჩა ${n} ${u} გასანაწილებელი`, tooMany:'ზედმეტია',
+      handsPlayed:'ნათამაშები დარიგებები', game:'თამაში', chose:'აირჩია',
+      negative:'უარყოფითი', kozyr:'კოზირი', total:'ჯამი',
+      empty:p=>`ჯერ არაფერია — იწყებს ${p}.`,
+      check:(a,b,c,d)=>`უარყოფითი ${a} / ${b} &nbsp;·&nbsp; კოზირი ${c} / ${d}`,
+      balance:'ბალანსი', mustZero:'— ბოლოს უნდა იყოს 0',
+      lists:'პირადი სიები · რა დარჩა თითოეულს',
+      tabPlay:'თამაში', tabTable:'ცხრილი', tabLists:'სიები',
+      final:'საბოლოო შედეგი', savedHere:'შედეგი შენახულია ამ მოწყობილობაზე',
+      dlSheet:'შედეგის ჩამოტვირთვა', dlJson:'სრული ჩანაწერი (JSON)', newGame:'ახალი პარტია',
+      cNew:'დავიწყოთ ახალი პარტია? მიმდინარე წაიშლება.',
+      cUndo:(i,g,p)=>`წავშალოთ დარიგება ${i} — ${g}?\nის დაუბრუნდება ${p}-ის სიას.`,
+      cWipe:'წავშალოთ ყველა შენახული შედეგი?',
+      needName:'ყველა მოთამაშეს სახელი სჭირდება', uniqueNames:'სახელები უნდა განსხვავდებოდეს',
+      nothing:'გასაუქმებელი არაფერია', removed:'დარიგება წაიშალა', downloaded:'ჩამოიტვირთა',
+      nothingExport:'ჯერ არაფერია ექსპორტისთვის',
+      csvHead:['#','თამაში','აირჩია','ისვენებდა'],
+      csvTook:p=>`${p} (აიღო)`, csvPts:p=>`${p} (ქულა)`,
+      csvRank:['ადგილი','მოთამაშე','ქულა','უარყოფითი','კოზირი'],
+    },
+  },
+};
+
+let lang = 'mixed';
+const T  = () => LANG[lang].t;
+const gname  = k => LANG[lang].games[k].name;
+const ggloss = k => LANG[lang].games[k].gloss;
+const gunit  = k => LANG[lang].games[k].unit;
 
 /* ════════════════════ STORAGE ════════════════════ */
 const mem = {};
@@ -383,7 +546,7 @@ const store = {
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch { mem[k] = v; } },
   del(k){ try { localStorage.removeItem(k); } catch { delete mem[k]; } },
 };
-const CUR = 'king.current', ARCHIVE = 'king.results';
+const CUR = 'king.current', ARCHIVE = 'king.results', LANGKEY = 'king.lang';
 
 /* ════════════════════ STATE ════════════════════ */
 let G = null;                       // { players, rounds, archived? }
@@ -440,95 +603,104 @@ function toast(msg){
 }
 
 /* ════════════════════ SETUP ════════════════════ */
-let nSeats = 4, names = ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
+let nSeats = 4, names = ['', '', '', ''];
 
 function setupScreen(){
-  $('#tabs').hidden = true;
+  $('#tabs').hidden = true;                    // no footer until the game starts
   const past = (store.get(ARCHIVE) || []).slice(0, 5);
+  const t = T();
 
   $('#app').innerHTML = `
    <div class="setup">
      <div class="hero">
        <span class="brand">KING</span>
        <div class="pips">♠ <i>♥</i> <i>♦</i> ♣</div>
-       <p>SCOREPAD FOR THE TABLE</p>
+       <p>${t.tagline}</p>
+     </div>
+
+     <div class="lang" id="lang">
+       ${Object.entries(LANG).map(([k, L]) =>
+         `<button type="button" data-l="${k}">${L.label}</button>`).join('')}
      </div>
 
      <div class="panel">
-       <div class="eyebrow">Players</div>
+       <div class="eyebrow">${t.players}</div>
        <div class="seg" id="seg">
-         <button data-n="3" type="button">3 players</button>
-         <button data-n="4" type="button">4 players</button>
+         <button data-n="3" type="button">${t.p3}</button>
+         <button data-n="4" type="button">${t.p4}</button>
        </div>
        <p class="hint" id="seatNote"></p>
 
-       <div class="eyebrow" style="margin-top:var(--s5)">Names · seating order</div>
+       <div class="eyebrow" style="margin-top:var(--s5)">${t.names}</div>
        <div class="names" id="names"></div>
-       <p class="hint" style="margin-top:var(--s2)">Player 1 chooses the first game.</p>
+       <p class="hint" style="margin-top:var(--s2)">${t.firstChooses}</p>
 
-       <button class="primary" id="go" type="button">Deal the first hand</button>
+       <button class="primary" id="go" type="button">${t.deal}</button>
      </div>
 
      <div class="panel">
-       <div class="eyebrow">Every player's list — 9 games</div>
+       <div class="eyebrow">${t.listTitle}</div>
        ${NEGATIVE.map(c => `
          <div class="rule">
-           <span class="t"><span class="ru">${c.ru}</span><span class="en">${c.en}</span></span>
+           <span class="t"><span class="ru">${gname(c.key)}</span>
+             <span class="en">${ggloss(c.key)}</span></span>
            <span class="m">${c.per} × ${c.units}</span>
          </div>`).join('')}
        <div class="rule">
-         <span class="t"><span class="ru">Козырь × ${KOZYR_EACH}</span>
-           <span class="en">take tricks · no trump, no bidding</span></span>
+         <span class="t"><span class="ru">${gname('positive')} × ${KOZYR_EACH}</span>
+           <span class="en">${ggloss('positive')}</span></span>
          <span class="m up">+${PER_TRICK} × ${TRICKS}</span>
        </div>
-       <p class="hint" style="margin-top:var(--s3)">Every negative game costs exactly −40 in
-         total; Козырь pays +80. Three players play each hand, and the whole game adds up to zero.</p>
+       <p class="hint" style="margin-top:var(--s3)">${t.rulesFoot}</p>
      </div>
 
      ${past.length ? `
      <div class="panel">
-       <div class="eyebrow">Previous games</div>
+       <div class="eyebrow">${t.prev}</div>
        ${past.map(r => `
          <div class="past">
            <span class="t">${esc(r.title)}<span class="s">${esc(r.subtitle)}</span></span>
            <span class="w">🏆 ${esc(r.ranking[0].player)} ${sgn(r.ranking[0].score)}</span>
          </div>`).join('')}
-       <button class="ghost" id="wipe" type="button">Clear saved results</button>
+       <button class="ghost" id="wipe" type="button">${t.clear}</button>
      </div>` : ''}
    </div>`;
+
+  $('#lang').querySelectorAll('button').forEach(b => {
+    b.classList.toggle('on', b.dataset.l === lang);
+    b.onclick = () => { lang = b.dataset.l; store.set(LANGKEY, lang); setupScreen(); };
+  });
 
   const paintSeats = () => {
     $('#seg').querySelectorAll('button').forEach(b =>
       b.classList.toggle('on', +b.dataset.n === nSeats));
-    $('#seatNote').textContent = (benchingFor(nSeats)
-      ? 'Three players play each hand — one sits out in turn and scores 0.'
-      : 'All three play every hand.') + ` ${PER_PLAYER * nSeats} hands in total.`;
+    $('#seatNote').textContent =
+      (nSeats > PLAYING ? t.bench : t.noBench) + ' ' + t.totalHands(PER_PLAYER * nSeats);
     $('#names').innerHTML = Array.from({ length: nSeats }, (_, i) => `
       <label class="nrow">
         <span class="i ${i === 0 ? 'one' : ''}">${i + 1}</span>
-        <input value="${esc(names[i] || 'Player ' + (i + 1))}" data-i="${i}"
-               maxlength="14" autocomplete="off" spellcheck="false"
-               aria-label="Player ${i + 1} name">
+        <input value="${esc(names[i] || '')}" data-i="${i}" maxlength="14"
+               placeholder="${esc(t.playerN(i + 1))}"
+               autocomplete="off" spellcheck="false" aria-label="${esc(t.playerN(i + 1))}">
       </label>`).join('');
     $('#names').querySelectorAll('input').forEach(inp =>
       inp.oninput = () => { names[+inp.dataset.i] = inp.value; });
   };
-  const benchingFor = n => n > PLAYING;
+  paintSeats();
 
   $('#seg').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     nSeats = +b.dataset.n; paintSeats();
   };
-  paintSeats();
 
   if ($('#wipe')) $('#wipe').onclick = () => {
-    if (confirm('Delete every saved result?')) { store.del(ARCHIVE); setupScreen(); }
+    if (confirm(t.cWipe)) { store.del(ARCHIVE); setupScreen(); }
   };
 
   $('#go').onclick = () => {
-    const ns = names.slice(0, nSeats).map(s => (s || '').trim());
-    if (ns.some(s => !s))                  return toast('Every player needs a name');
-    if (new Set(ns).size !== ns.length)    return toast('Names must be different');
+    const ns = Array.from({ length: nSeats },
+      (_, i) => (names[i] || '').trim() || t.playerN(i + 1));
+    if (new Set(ns).size !== ns.length) return toast(t.uniqueNames);
     G = { players: ns, rounds: [] };
     sel = null; counts = {}; pane = 'play';
     persist(); gameScreen();
@@ -537,10 +709,12 @@ function setupScreen(){
 
 /* ════════════════════ GAME SHELL (built once) ════════════════════ */
 function gameScreen(){
-  const tabs = $('#tabs');
-  tabs.hidden = false;
+  const t = T(), tabs = $('#tabs');
+  tabs.hidden = false;                              // footer only exists during a game
+  const labels = { play: t.tabPlay, table: t.tabTable, lists: t.tabLists };
   tabs.querySelectorAll('button').forEach(b => {
-    b.onclick = () => switchPane(b.dataset.pane);      // no re-render → entry survives
+    b.childNodes[1].nodeValue = labels[b.dataset.pane];
+    b.onclick = () => switchPane(b.dataset.pane);   // no re-render → entry survives
   });
 
   $('#app').innerHTML = `
@@ -551,25 +725,26 @@ function gameScreen(){
       </span>
       <span class="count-of" id="progress"></span>
       <span class="sp"></span>
-      <button class="tbtn" id="undo" type="button">↺<span class="lb">Undo</span></button>
-      <button class="tbtn" id="csv"  type="button">↓<span class="lb">CSV</span></button>
-      <button class="tbtn" id="fresh" type="button">＋<span class="lb">New</span></button>
+      <button class="tbtn lang-btn" id="lang" type="button">${LANG[lang].code}</button>
+      <button class="tbtn" id="undo"  type="button">↺<span class="lb">${t.undo}</span></button>
+      <button class="tbtn" id="csv"   type="button">↓<span class="lb">${t.csv}</span></button>
+      <button class="tbtn" id="fresh" type="button">＋<span class="lb">${t.fresh}</span></button>
     </header>
 
-    <div class="seatrow ${'s' + seats()}" id="seats"></div>
+    <div class="seatrow s${seats()}" id="seats"></div>
 
     <div class="cols">
       <div>
         <div class="pane" data-p="table">
           <div class="panel">
-            <div class="eyebrow">Hands played</div>
+            <div class="eyebrow">${t.handsPlayed}</div>
             <div id="history"></div>
             <div id="check"></div>
           </div>
         </div>
         <div class="pane" data-p="lists">
           <div class="panel">
-            <div class="eyebrow">Private lists · what each player still owes</div>
+            <div class="eyebrow">${t.lists}</div>
             <div class="lists" id="lists"></div>
           </div>
         </div>
@@ -579,12 +754,16 @@ function gameScreen(){
       </div>
     </div>`;
 
+  $('#lang').onclick = () => {                      // cycle language mid-game
+    const keys = Object.keys(LANG);
+    lang = keys[(keys.indexOf(lang) + 1) % keys.length];
+    store.set(LANGKEY, lang);
+    gameScreen();
+  };
   $('#undo').onclick  = undoHand;
   $('#csv').onclick   = () => exportCSV(finished());
   $('#fresh').onclick = () => {
-    if (confirm('Start a new game? The current one will be lost.')) {
-      store.del(CUR); G = null; setupScreen();
-    }
+    if (confirm(T().cNew)) { store.del(CUR); G = null; setupScreen(); }
   };
 
   switchPane(pane);
@@ -599,26 +778,25 @@ function switchPane(p){
     b.classList.toggle('on', b.dataset.pane === p));
 }
 
-function renderAll(){
-  renderSeats(); renderHistory(); renderLists(); renderPlay();
-}
+function renderAll(){ renderSeats(); renderHistory(); renderLists(); renderPlay(); }
 
 /* ── seats ── */
 function renderSeats(){
-  const n = G.rounds.length, fin = finished();
+  const t = T(), n = G.rounds.length, fin = finished();
   const chooser = fin ? null : chooserAt(n), bench = fin ? null : benchedAt(n);
-  const t = totals(), ng = negTotal(), kz = kozTotal(), rank = standing();
+  const tot = totals(), ng = negTotal(), kz = kozTotal(), rank = standing();
 
-  $('#progress').textContent = fin ? 'complete' : `hand ${n + 1} / ${allHands()}`;
+  $('#progress').textContent = fin ? t.complete : t.hand(n + 1, allHands());
   $('#seats').className = 'seatrow s' + seats();
   $('#seats').innerHTML = G.players.map((p, i) => {
     const place = rank.findIndex(([q]) => q === p) + 1;
     const suit = SUITS[i % 4];
     let badge = '', badgeCls = '';
-    if (p === chooser)                         badge = 'chooses';
-    else if (p === bench)                      badge = 'sits out';
-    else if (place === 1 && fin)             { badge = 'winner'; badgeCls = 'win'; }
-    else if (place === 1 && G.rounds.length) { badge = 'leader'; badgeCls = 'lead'; }
+    if (p === chooser)                         badge = t.chooses;
+    else if (p === bench)                      badge = t.sitsOut;
+    else if (place === 1 && fin)             { badge = t.winner; badgeCls = 'win'; }
+    else if (place === 1 && G.rounds.length) { badge = t.leader; badgeCls = 'lead'; }
+
     const cls = ['seat'];
     if (p === chooser) cls.push('is-turn');
     if (p === bench)   cls.push('is-out');
@@ -627,70 +805,72 @@ function renderSeats(){
       ${badge ? `<span class="badge ${badgeCls}">${badge}</span>` : ''}
       <span class="head"><span>#${place}</span><span class="suit">${suit}</span></span>
       <div class="nm">${esc(p)}</div>
-      <div class="sc ${t[p] < 0 ? 'dn' : t[p] > 0 ? 'up' : ''}">${sgn(t[p])}</div>
+      <div class="sc ${tot[p] < 0 ? 'dn' : tot[p] > 0 ? 'up' : ''}">${sgn(tot[p])}</div>
       <div class="meta"><span>${ng[p]}</span><span>+${kz[p]}</span>
-        <span>${gamesLeft(p)} left</span></div>
+        <span>${t.left(gamesLeft(p))}</span></div>
     </div>`;
   }).join('');
 }
 
 /* ── history ── */
 function renderHistory(){
+  const t = T();
   if (!G.rounds.length){
-    $('#history').innerHTML =
-      `<p class="empty">No hands yet — ${esc(G.players[0])} opens.</p>`;
+    $('#history').innerHTML = `<p class="empty">${esc(t.empty(G.players[0]))}</p>`;
     $('#check').innerHTML = '';
     return;
   }
-  const ng = negTotal(), kz = kozTotal(), t = totals();
+  const ng = negTotal(), kz = kozTotal(), tot = totals();
   $('#history').innerHTML = `
    <div class="scroll">
     <table class="hist">
       <thead><tr>
-        <th class="l">#</th><th class="l">Game</th><th class="l">Chose</th>
+        <th class="l">#</th><th class="l">${t.game}</th><th class="l">${t.chose}</th>
         ${G.players.map(p => `<th>${esc(p)}</th>`).join('')}
       </tr></thead>
       <tbody>
         ${G.rounds.map((r, i) => `
           <tr class="${r.positive ? 'kz' : ''} ${i === G.rounds.length - 1 ? 'last' : ''}">
             <td class="i">${r.index}</td>
-            <td class="g">${r.ru}</td>
+            <td class="g">${gname(r.key)}</td>
             <td class="c">${esc(r.chooser)}</td>
             ${G.players.map(p => p === r.bench
               ? '<td class="nil">—</td>' : `<td>${r.scores[p]}</td>`).join('')}
           </tr>`).join('')}
       </tbody>
       <tfoot>
-        <tr><td colspan="3" class="lb">Negative</td>
+        <tr><td colspan="3" class="lb">${t.negative}</td>
           ${G.players.map(p => `<td>${ng[p]}</td>`).join('')}</tr>
-        <tr><td colspan="3" class="lb">Козырь</td>
+        <tr><td colspan="3" class="lb">${t.kozyr}</td>
           ${G.players.map(p => `<td>+${kz[p]}</td>`).join('')}</tr>
-        <tr><td colspan="3" class="lb">Total</td>
-          ${G.players.map(p => `<td>${sgn(t[p])}</td>`).join('')}</tr>
+        <tr><td colspan="3" class="lb">${t.total}</td>
+          ${G.players.map(p => `<td>${sgn(tot[p])}</td>`).join('')}</tr>
       </tfoot>
     </table>
    </div>`;
 
-  const bal = Object.values(t).reduce((a, b) => a + b, 0);
+  const bal  = Object.values(tot).reduce((a, b) => a + b, 0);
   const nSum = Object.values(ng).reduce((a, b) => a + b, 0);
   const kSum = Object.values(kz).reduce((a, b) => a + b, 0);
-  const cls = finished() ? (bal === 0 ? 'good' : 'bad') : '';
+  const cls  = finished() ? (bal === 0 ? 'good' : 'bad') : '';
   $('#check').innerHTML = `<p class="check">
-    negative ${nSum} / ${expNeg()} &nbsp;·&nbsp; козырь ${kSum} / ${expKoz()}<br>
-    balance <span class="${cls}">${sgn(bal)}</span> — must be 0 when the game ends</p>`;
+    ${t.check(nSum, expNeg(), kSum, expKoz())}<br>
+    ${t.balance} <span class="${cls}">${sgn(bal)}</span> ${t.mustZero}</p>`;
 }
 
 /* ── private lists ── */
 function renderLists(){
-  const n = G.rounds.length;
+  const t = T(), n = G.rounds.length;
   const chooser = finished() ? null : chooserAt(n);
   $('#lists').innerHTML = G.players.map(p => {
     const used = picked(p), taken = KOZYR_EACH - kozyrLeft(p);
     return `<div class="plist ${p === chooser ? 'is-turn' : ''}">
-      <h4>${esc(p)}<span>${gamesLeft(p)} left</span></h4>
+      <h4>${esc(p)}<span>${t.left(gamesLeft(p))}</span></h4>
       <ul>
-        ${NEGATIVE.map(c => `<li class="${used.includes(c.key) ? 'done' : ''}">${c.ru}</li>`).join('')}
-        <li class="kz ${taken === KOZYR_EACH ? 'done' : ''}">Козырь ${taken}/${KOZYR_EACH}</li>
+        ${NEGATIVE.map(c =>
+          `<li class="${used.includes(c.key) ? 'done' : ''}">${gname(c.key)}</li>`).join('')}
+        <li class="kz ${taken === KOZYR_EACH ? 'done' : ''}">
+          ${gname('positive')} ${taken}/${KOZYR_EACH}</li>
       </ul>
     </div>`;
   }).join('');
@@ -699,14 +879,13 @@ function renderLists(){
 /* ════════════════════ PLAY PANEL ════════════════════ */
 function renderPlay(){
   if (finished()) return renderFinish();
-
-  const n = G.rounds.length;
+  const t = T(), n = G.rounds.length;
   const chooser = chooserAt(n), bench = benchedAt(n), playing = playingAt(n);
 
   $('#play').innerHTML = `
     <div class="turn">
       <h2>${esc(chooser)}</h2>
-      <p>picks a game from their list${bench ? ` · ${esc(bench)} sits out` : ''}</p>
+      <p>${t.picks}${bench ? ` · ${esc(bench)} ${t.sitsOut}` : ''}</p>
     </div>
     <div id="stage"></div>`;
 
@@ -715,18 +894,19 @@ function renderPlay(){
 }
 
 function showPicker(chooser, playing){
+  const t = T();
   sel = null; counts = {};
   $('#stage').innerHTML = `
-    <div class="eyebrow">Step 1 · choose the game</div>
+    <div class="eyebrow">${t.step1}</div>
     <div class="pick">
       ${listFor(chooser).map(c => `
         <button class="game" type="button" data-k="${c.key}">
           <span class="txt">
-            <span class="ru">${c.ru}</span>
-            <span class="en">${c.en}</span>
+            <span class="ru">${gname(c.key)}</span>
+            <span class="en">${ggloss(c.key)}</span>
           </span>
           <span class="pts ${c.positive ? 'up' : 'dn'}">${
-            c.positive ? `+${c.per} / trick<br>${kozyrLeft(chooser)} left`
+            c.positive ? `+${c.per} / ${gunit(c.key)}<br>${t.left(kozyrLeft(chooser))}`
                        : `${c.per} × ${c.units}`}</span>
         </button>`).join('')}
     </div>`;
@@ -735,35 +915,34 @@ function showPicker(chooser, playing){
 }
 
 function showEntry(key, chooser, playing){
+  const t = T();
   sel = GAMES[key];
   counts = Object.fromEntries(playing.map(p => [p, 0]));
 
   $('#stage').innerHTML = `
     <div class="chosen">
       <span class="txt">
-        <span class="ru">${sel.ru}</span>
-        <span class="en">${sel.en} · ${sel.positive
-          ? `+${sel.per} per trick` : `${sel.per} × ${sel.units} = ${PENALTY}`}</span>
+        <span class="ru">${gname(key)}</span>
+        <span class="en">${ggloss(key)} · ${sel.positive
+          ? t.perTrick(sel.per) : `${sel.per} × ${sel.units} = ${PENALTY}`}</span>
       </span>
-      <button class="chg" id="chg" type="button">change</button>
+      <button class="chg" id="chg" type="button">${t.change}</button>
     </div>
-    ${sel.positive
-      ? `<p class="hint" style="margin-top:var(--s3)">No trump, no bidding — take as many
-         tricks as you can.</p>` : ''}
+    ${sel.positive ? `<p class="hint" style="margin-top:var(--s3)">${t.kozyrHint}</p>` : ''}
     <div class="tally">
-      <span class="eyebrow">Step 2 · ${sel.unit} taken</span>
+      <span class="eyebrow">${t.step2(gunit(key))}</span>
       <b id="sum" aria-live="polite"></b>
     </div>
     <div class="rows">
       ${playing.map(p => `
         <div class="row" data-p="${esc(p)}">
           <span class="who">${esc(p)}</span>
-          <button class="rest" data-a="rest" type="button" title="Give the rest to ${esc(p)}"></button>
+          <button class="rest" data-a="rest" type="button"></button>
           <span class="step">
-            <button data-a="dec" type="button" aria-label="One fewer for ${esc(p)}">−</button>
+            <button data-a="dec" type="button" aria-label="−">−</button>
             <input type="text" inputmode="numeric" pattern="[0-9]*" value="0"
-                   aria-label="${esc(p)}: ${sel.unit} taken">
-            <button data-a="inc" type="button" aria-label="One more for ${esc(p)}">+</button>
+                   aria-label="${esc(p)}">
+            <button data-a="inc" type="button" aria-label="+">+</button>
           </span>
           <span class="out z">0</span>
         </div>`).join('')}
@@ -780,7 +959,6 @@ function showEntry(key, chooser, playing){
       else if (a === 'dec') setCount(p, counts[p] - 1);
       else                  setCount(p, sel.units - taken(p));
     });
-    // typed entry — clamped immediately, field never shows a number we didn't accept
     input.oninput = () => {
       const digits = input.value.replace(/\D/g, '');
       setCount(p, digits === '' ? 0 : parseInt(digits, 10), digits === '');
@@ -802,13 +980,13 @@ function setCount(p, v, blank){
 }
 
 function paintEntry(blank){
+  const t = T();
   const sum = Object.values(counts).reduce((a, b) => a + b, 0);
   const left = sel.units - sum;
 
   $('#stage').querySelectorAll('.row').forEach(row => {
-    const p = row.dataset.p, v = counts[p];
-    const input = row.querySelector('input');
-    if (p !== blank && input.value !== String(v)) input.value = v;   // clamp is visible at once
+    const p = row.dataset.p, v = counts[p], input = row.querySelector('input');
+    if (p !== blank && input.value !== String(v)) input.value = v;
 
     row.querySelector('[data-a="dec"]').disabled = v === 0;
     row.querySelector('[data-a="inc"]').disabled = left === 0;
@@ -828,42 +1006,39 @@ function paintEntry(blank){
 
   const save = $('#save');
   save.disabled = left !== 0;
-  save.textContent = left === 0 ? 'Save hand'
-    : left > 0 ? `${left} more ${sel.unit} to place` : 'Too many';
+  save.textContent = left === 0 ? t.save
+    : left > 0 ? t.more(left, gunit(sel.key)) : t.tooMany;
 }
 
 function saveHand(){
-  const n = G.rounds.length;
-  const bench = benchedAt(n);
+  const n = G.rounds.length, bench = benchedAt(n);
   G.rounds.push({
-    index: n + 1, key: sel.key, ru: sel.ru, positive: sel.positive,
+    index: n + 1, key: sel.key, positive: sel.positive,
     chooser: chooserAt(n), bench, playing: playingAt(n),
     counts: Object.fromEntries(G.players.map(p => [p, counts[p] || 0])),
     scores: Object.fromEntries(G.players.map(p =>
       [p, p === bench ? 0 : (counts[p] || 0) * sel.per])),
   });
-  persist();
-  switchPane('play');
-  renderAll();
+  persist(); switchPane('play'); renderAll();
 }
 
 function undoHand(){
-  if (!G.rounds.length) return toast('Nothing to undo');
+  const t = T();
+  if (!G.rounds.length) return toast(t.nothing);
   const last = G.rounds[G.rounds.length - 1];
-  if (!confirm(`Delete hand ${last.index} — ${last.ru}?\nIt goes back onto ${last.chooser}'s list.`))
-    return;
+  if (!confirm(t.cUndo(last.index, gname(last.key), last.chooser))) return;
   G.rounds.pop();
-  if (G.archived){                       // un-archive: the game is no longer finished
-    const all = (store.get(ARCHIVE) || []).filter(r => r.file !== G.archived.file);
-    store.set(ARCHIVE, all);
+  if (G.archived){
+    store.set(ARCHIVE, (store.get(ARCHIVE) || []).filter(r => r.file !== G.archived.file));
     delete G.archived;
   }
-  persist(); renderAll(); toast('Hand removed');
+  persist(); renderAll(); toast(t.removed);
 }
 
 /* ════════════════════ FINISH ════════════════════ */
 function renderFinish(){
-  if (!G.archived){ G.archived = archiveGame(); persist(); }   // archive exactly once
+  const t = T();
+  if (!G.archived){ G.archived = archiveGame(); persist(); }
   const rec = G.archived, rank = standing(), ng = negTotal(), kz = kozTotal();
 
   $('#play').innerHTML = `
@@ -873,16 +1048,16 @@ function renderFinish(){
       <div class="when">${esc(rec.title)}</div>
       <div class="who">${esc(rec.subtitle)}</div>
     </div>
-    ${rank.map(([p, s], i) => `
+    ${rank.map(([p, sc], i) => `
       <div class="rank ${i === 0 ? 'first' : ''}">
         <span class="pl">${i + 1}</span>
-        <span class="nm">${esc(p)}<small>${ng[p]} negative · +${kz[p]} козырь</small></span>
-        <span class="sc ${s < 0 ? 'dn' : 'up'}">${sgn(s)}</span>
+        <span class="nm">${esc(p)}<small>${ng[p]} · +${kz[p]}</small></span>
+        <span class="sc ${sc < 0 ? 'dn' : 'up'}">${sgn(sc)}</span>
       </div>`).join('')}
-    <div class="saved">✓<div>Result saved on this device<code>${esc(rec.file)}</code></div></div>
-    <button class="primary" id="dlCsv"  type="button">Download result sheet</button>
-    <button class="ghost"   id="dlJson" type="button">Download full record (JSON)</button>
-    <button class="ghost"   id="again"  type="button">New game</button>`;
+    <div class="saved">✓<div>${t.savedHere}<code>${esc(rec.file)}</code></div></div>
+    <button class="primary" id="dlCsv"  type="button">${t.dlSheet}</button>
+    <button class="ghost"   id="dlJson" type="button">${t.dlJson}</button>
+    <button class="ghost"   id="again"  type="button">${t.newGame}</button>`;
 
   $('#dlCsv').onclick  = () => exportCSV(true);
   $('#dlJson').onclick = () => download(rec.file, JSON.stringify(rec, null, 2), 'application/json');
@@ -901,10 +1076,9 @@ function archiveGame(){
     ranking: standing().map(([player, score], i) => ({ place: i + 1, player, score })),
     negative_totals: negTotal(),
     kozyr_totals: kozTotal(),
-    rounds: G.rounds,
+    rounds: G.rounds.map(r => ({ ...r, game: gname(r.key) })),
   };
-  const all = store.get(ARCHIVE) || [];
-  store.set(ARCHIVE, [rec, ...all].slice(0, 50));
+  store.set(ARCHIVE, [rec, ...(store.get(ARCHIVE) || [])].slice(0, 50));
   return rec;
 }
 
@@ -913,12 +1087,13 @@ function download(name, text, type){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
   a.download = name; a.click(); URL.revokeObjectURL(a.href);
-  toast('Downloaded');
+  toast(T().downloaded);
 }
 
 function exportCSV(withSummary){
-  if (!G.rounds.length) return toast('Nothing to export yet');
-  const now = new Date(), q = s => `"${String(s).replace(/"/g, '""')}"`;
+  const t = T();
+  if (!G.rounds.length) return toast(t.nothingExport);
+  const now = new Date(), q = x => `"${String(x).replace(/"/g, '""')}"`;
   const rows = [];
 
   if (withSummary){
@@ -926,15 +1101,14 @@ function exportCSV(withSummary){
     rows.push([q(`KING · ${when(now)}`)]);
     rows.push([q(G.players.join('  ·  '))]);
     rows.push([]);
-    rows.push(['PLACE', 'PLAYER', 'SCORE', 'NEGATIVE', 'КОЗЫРЬ'].map(q));
-    standing().forEach(([p, s], i) => rows.push([i + 1, q(p), s, ng[p], kz[p]]));
+    rows.push(t.csvRank.map(q));
+    standing().forEach(([p, sc], i) => rows.push([i + 1, q(p), sc, ng[p], kz[p]]));
     rows.push([]);
   }
-  rows.push(['#', 'Game', 'Chose', 'Sat out',
-    ...G.players.map(p => `${p} (took)`),
-    ...G.players.map(p => `${p} (pts)`)].map(q));
+  rows.push([...t.csvHead, ...G.players.map(t.csvTook),
+             ...G.players.map(t.csvPts)].map(q));
   G.rounds.forEach(r => rows.push([
-    r.index, q(r.ru), q(r.chooser), q(r.bench || ''),
+    r.index, q(gname(r.key)), q(r.chooser), q(r.bench || ''),
     ...G.players.map(p => p === r.bench ? '' : r.counts[p]),
     ...G.players.map(p => p === r.bench ? '' : r.scores[p]),
   ]));
@@ -970,6 +1144,7 @@ document.addEventListener('touchmove', e => {
 }, { passive: false });
 
 /* ════════════════════ BOOT ════════════════════ */
+lang = LANG[store.get(LANGKEY)] ? store.get(LANGKEY) : 'mixed';
 G = store.get(CUR);
 (G && Array.isArray(G.players) && G.players.length) ? gameScreen() : setupScreen();
 </script>
