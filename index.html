@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d2620">
 <title>King — Scorekeeper</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,9 +23,12 @@
   --r:12px; --r-lg:16px;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-/* Double-tap zoom: touch-action is not inherited, so Safari needs it on every element
-   under the finger. 'manipulation' keeps panning and pinch-zoom, drops double-tap zoom. */
-*{touch-action:manipulation}
+/* Zoom off. touch-action is not inherited, so it must sit on every element Safari can
+   resolve a gesture against. pan-x/pan-y allows scrolling but forbids pinch AND double-tap. */
+*{touch-action:pan-x pan-y}
+html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.scroll{touch-action:pan-x pan-y}
+img,.seat{-webkit-touch-callout:none}
 button,.game,.tbtn,.chg,.tabs button,.seg button{user-select:none;-webkit-user-select:none}
 html{-webkit-text-size-adjust:100%}
 body{
@@ -192,10 +195,6 @@ ul{list-style:none}
 .out{font-family:var(--mono);font-size:14px;font-weight:700;width:44px;text-align:right;
   flex-shrink:0;font-variant-numeric:tabular-nums}
 .out.dn{color:var(--red-lt)} .out.up{color:var(--mint)} .out.z{color:var(--text-3)}
-.note{width:100%;background:rgba(255,255,255,.035);border:1px solid var(--line);
-  border-radius:10px;padding:11px 12px;font-size:14px;margin-top:var(--s3)}
-.note::placeholder{color:var(--text-3)}
-.note:focus{outline:1px solid var(--brass)}
 .save{width:100%;margin-top:var(--s3);padding:15px;border-radius:var(--r);
   font-weight:700;font-size:15px;background:var(--brass);color:#241a05;
   transition:background .15s,color .15s}
@@ -336,7 +335,6 @@ table.hist{width:100%;border-collapse:collapse;font-size:13px}
 @media(max-width:979px){
   input,textarea,select{font-size:16px}
   .nrow input{font-size:16px}
-  .note{font-size:16px}
   .step input{font-size:16px}
 }
 
@@ -770,7 +768,6 @@ function showEntry(key, chooser, playing){
           <span class="out z">0</span>
         </div>`).join('')}
     </div>
-    <input class="note" id="note" placeholder="Note (optional)" maxlength="60">
     <button class="save" id="save" type="button" disabled></button>`;
 
   $('#chg').onclick = () => showPicker(chooser, playing);
@@ -844,7 +841,6 @@ function saveHand(){
     counts: Object.fromEntries(G.players.map(p => [p, counts[p] || 0])),
     scores: Object.fromEntries(G.players.map(p =>
       [p, p === bench ? 0 : (counts[p] || 0) * sel.per])),
-    note: ($('#note').value || '').trim(),
   });
   persist();
   switchPane('play');
@@ -936,17 +932,42 @@ function exportCSV(withSummary){
   }
   rows.push(['#', 'Game', 'Chose', 'Sat out',
     ...G.players.map(p => `${p} (took)`),
-    ...G.players.map(p => `${p} (pts)`), 'Note'].map(q));
+    ...G.players.map(p => `${p} (pts)`)].map(q));
   G.rounds.forEach(r => rows.push([
     r.index, q(r.ru), q(r.chooser), q(r.bench || ''),
     ...G.players.map(p => p === r.bench ? '' : r.counts[p]),
     ...G.players.map(p => p === r.bench ? '' : r.scores[p]),
-    q(r.note || ''),
   ]));
 
   download(`king_${fileStamp(now)}_${slug(G.players)}.csv`,
            '\uFEFF' + rows.map(r => r.join(';')).join('\r\n'), 'text/csv');
 }
+
+/* ════════════════════ ZOOM LOCK (iOS Safari) ════════════════════ */
+/* Safari ignores user-scalable=no, and it fires its own non-standard gesture events for
+   pinch-zoom. Cancelling those, plus a double-tap guard, is the only reliable way to hold
+   the page at 1×. The guard re-fires the tap by hand so rapid − / + tapping still counts. */
+['gesturestart', 'gesturechange', 'gestureend'].forEach(type =>
+  document.addEventListener(type, e => e.preventDefault(), { passive: false }));
+
+let lastTap = 0;
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  if (now - lastTap <= 350 && e.touches.length === 0){
+    e.preventDefault();                       // stops Safari zooming on the second tap
+    const hit = e.target.closest('button, input, label');
+    if (hit){
+      if (hit.tagName === 'INPUT') hit.focus();
+      else hit.click();                       // ...but keep the tap working
+    }
+  }
+  lastTap = now;
+}, { passive: false });
+
+// a stray multi-touch shouldn't scale the page either
+document.addEventListener('touchmove', e => {
+  if (e.touches.length > 1) e.preventDefault();
+}, { passive: false });
 
 /* ════════════════════ BOOT ════════════════════ */
 G = store.get(CUR);
