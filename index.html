@@ -23,6 +23,10 @@
   --r:12px; --r-lg:16px;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+/* kill the 300ms double-tap-to-zoom without disabling pinch zoom */
+html,body{touch-action:manipulation}
+button,input,label,.game,.tbtn,.chg,.seat,.plist,.rank,.past{touch-action:manipulation}
+button,.game,.tbtn,.chg,.tabs button{user-select:none;-webkit-user-select:none}
 html{-webkit-text-size-adjust:100%}
 body{
   font-family:var(--ui);color:var(--text);background:var(--felt);
@@ -89,12 +93,17 @@ ul{list-style:none}
   white-space:nowrap;overflow:hidden}
 .seat .badge{position:absolute;top:-8px;left:11px;font-size:9px;font-weight:700;
   letter-spacing:.09em;text-transform:uppercase;padding:3px 8px;border-radius:999px;
-  line-height:1.35;white-space:nowrap}
+  line-height:1.35;white-space:nowrap;
+  background:var(--felt-3);color:var(--text-2);border:1px solid var(--line-2);
+  box-shadow:0 2px 6px rgba(0,0,0,.32)}
+/* quiet sage chip — legible on felt and on paper, without competing with the gold */
+.seat .badge.lead{background:#24493c;color:#a2d5b9;border-color:#356b57}
+.seat .badge.win{background:var(--brass);color:#2a1f06;border-color:#e2bc6a}
 .seat.is-turn{transform:translateY(-9px) rotate(-.5deg);
   box-shadow:0 11px 0 rgba(0,0,0,.25),0 20px 34px rgba(0,0,0,.42),0 0 0 2px var(--brass)}
-.seat.is-turn .badge{background:var(--brass);color:#2a1f06}
+.seat.is-turn .badge{background:var(--brass);color:#2a1f06;border-color:#e2bc6a}
 .seat.is-out{background:var(--paper-2);opacity:.6}
-.seat.is-out .badge{background:#a9a293;color:#25211a}
+.seat.is-out .badge{background:#8e9a90;color:#1c231e;border-color:#a3ada4}
 @media(max-width:640px){
   .seat{padding:9px 10px 8px}
   .seat .sc{font-size:22px}
@@ -599,16 +608,17 @@ function renderSeats(){
   $('#seats').innerHTML = G.players.map((p, i) => {
     const place = rank.findIndex(([q]) => q === p) + 1;
     const suit = SUITS[i % 4];
-    const badge = p === chooser ? 'chooses'
-                : p === bench   ? 'sits out'
-                : (place === 1 && G.rounds.length && !fin) ? 'leader'
-                : (place === 1 && fin) ? 'winner' : '';
+    let badge = '', badgeCls = '';
+    if (p === chooser)                         badge = 'chooses';
+    else if (p === bench)                      badge = 'sits out';
+    else if (place === 1 && fin)             { badge = 'winner'; badgeCls = 'win'; }
+    else if (place === 1 && G.rounds.length) { badge = 'leader'; badgeCls = 'lead'; }
     const cls = ['seat'];
     if (p === chooser) cls.push('is-turn');
     if (p === bench)   cls.push('is-out');
     if (RED.includes(suit)) cls.push('red');
     return `<div class="${cls.join(' ')}">
-      ${badge ? `<span class="badge">${badge}</span>` : ''}
+      ${badge ? `<span class="badge ${badgeCls}">${badge}</span>` : ''}
       <span class="head"><span>#${place}</span><span class="suit">${suit}</span></span>
       <div class="nm">${esc(p)}</div>
       <div class="sc ${t[p] < 0 ? 'dn' : t[p] > 0 ? 'up' : ''}">${sgn(t[p])}</div>
