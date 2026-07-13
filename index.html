@@ -62,14 +62,16 @@ ul{list-style:none}
 }
 
 /* ═══ player cards ═══ */
-.seatrow{display:grid;gap:var(--s2);margin-bottom:var(--s5)}
+.seatrow{display:grid;gap:var(--s2);margin-bottom:var(--s5);
+  align-items:stretch;grid-auto-rows:1fr}
 .seatrow.s3{grid-template-columns:repeat(3,1fr)}
 .seatrow.s4{grid-template-columns:repeat(4,1fr)}
 @media(max-width:640px){
   .seatrow.s4{grid-template-columns:repeat(2,1fr)}
   .seatrow{margin-bottom:var(--s4)}
 }
-.seat{position:relative;background:var(--paper);color:var(--ink);border-radius:10px;
+.seat{position:relative;display:flex;flex-direction:column;
+  background:var(--paper);color:var(--ink);border-radius:10px;
   padding:11px 12px 9px;min-width:0;
   box-shadow:0 5px 0 rgba(0,0,0,.25),0 12px 24px rgba(0,0,0,.32);
   transition:transform .25s cubic-bezier(.2,.8,.3,1),box-shadow .25s,opacity .25s}
@@ -77,27 +79,28 @@ ul{list-style:none}
   font-family:var(--mono);font-size:10px;color:var(--ink-2)}
 .seat .suit{font-size:14px}
 .seat.red .suit{color:var(--red)}
-.seat .nm{font-weight:600;font-size:15px;margin:1px 0 2px;
+.seat .nm{font-weight:600;font-size:15px;line-height:1.35;margin:1px 0 2px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seat .sc{font-family:var(--mono);font-weight:700;font-size:27px;letter-spacing:-.03em;
   line-height:1.1;font-variant-numeric:tabular-nums}
 .seat .sc.dn{color:var(--red)} .seat .sc.up{color:#2d7a4f}
 .seat .meta{font-family:var(--mono);font-size:9.5px;color:var(--ink-2);
-  display:flex;gap:var(--s2);margin-top:1px;white-space:nowrap;overflow:hidden}
+  display:flex;gap:var(--s2);margin-top:auto;padding-top:2px;
+  white-space:nowrap;overflow:hidden}
 .seat .badge{position:absolute;top:-8px;left:11px;font-size:9px;font-weight:700;
   letter-spacing:.09em;text-transform:uppercase;padding:3px 8px;border-radius:999px;
-  line-height:1.3}
-.seat.turn{transform:translateY(-9px) rotate(-.5deg);
+  line-height:1.35;white-space:nowrap}
+.seat.is-turn{transform:translateY(-9px) rotate(-.5deg);
   box-shadow:0 11px 0 rgba(0,0,0,.25),0 20px 34px rgba(0,0,0,.42),0 0 0 2px var(--brass)}
-.seat.turn .badge{background:var(--brass);color:#2a1f06}
-.seat.out{background:var(--paper-2);opacity:.6}
-.seat.out .badge{background:#a9a293;color:#25211a}
+.seat.is-turn .badge{background:var(--brass);color:#2a1f06}
+.seat.is-out{background:var(--paper-2);opacity:.6}
+.seat.is-out .badge{background:#a9a293;color:#25211a}
 @media(max-width:640px){
   .seat{padding:9px 10px 8px}
   .seat .sc{font-size:22px}
   .seat .nm{font-size:13px}
   .seat .meta{font-size:9px;gap:6px}
-  .seat.turn{transform:translateY(-6px) rotate(-.4deg)}
+  .seat.is-turn{transform:translateY(-6px) rotate(-.4deg)}
 }
 
 /* ═══ panels ═══ */
@@ -228,7 +231,7 @@ table.hist{width:100%;border-collapse:collapse;font-size:13px}
 .lists{display:grid;gap:var(--s2);grid-template-columns:repeat(auto-fit,minmax(148px,1fr))}
 .plist{background:rgba(255,255,255,.03);border:1px solid var(--line);
   border-radius:var(--r);padding:11px 12px}
-.plist.turn{border-color:var(--brass);background:rgba(211,168,81,.06)}
+.plist.is-turn{border-color:var(--brass);background:rgba(211,168,81,.06)}
 .plist h4{display:flex;justify-content:space-between;align-items:baseline;
   font-size:13px;font-weight:600;margin-bottom:5px;gap:6px}
 .plist h4 span{font-family:var(--mono);font-size:9.5px;color:var(--text-3);font-weight:400}
@@ -600,8 +603,11 @@ function renderSeats(){
                 : p === bench   ? 'sits out'
                 : (place === 1 && G.rounds.length && !fin) ? 'leader'
                 : (place === 1 && fin) ? 'winner' : '';
-    return `<div class="seat ${p === chooser ? 'turn' : ''} ${p === bench ? 'out' : ''}
-                 ${RED.includes(suit) ? 'red' : ''}">
+    const cls = ['seat'];
+    if (p === chooser) cls.push('is-turn');
+    if (p === bench)   cls.push('is-out');
+    if (RED.includes(suit)) cls.push('red');
+    return `<div class="${cls.join(' ')}">
       ${badge ? `<span class="badge">${badge}</span>` : ''}
       <span class="head"><span>#${place}</span><span class="suit">${suit}</span></span>
       <div class="nm">${esc(p)}</div>
@@ -664,7 +670,7 @@ function renderLists(){
   const chooser = finished() ? null : chooserAt(n);
   $('#lists').innerHTML = G.players.map(p => {
     const used = picked(p), taken = KOZYR_EACH - kozyrLeft(p);
-    return `<div class="plist ${p === chooser ? 'turn' : ''}">
+    return `<div class="plist ${p === chooser ? 'is-turn' : ''}">
       <h4>${esc(p)}<span>${gamesLeft(p)} left</span></h4>
       <ul>
         ${NEGATIVE.map(c => `<li class="${used.includes(c.key) ? 'done' : ''}">${c.ru}</li>`).join('')}
